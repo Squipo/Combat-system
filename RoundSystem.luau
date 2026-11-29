@@ -55,7 +55,7 @@ local function decrease_vote(player:Player)
 	maps_folder:FindFirstChild(player_voted_map):SetAttribute("votes",maps[player_voted_map]) -- decrease the map's "votes" attribute in the maps folder to update ui
 end
 local function register_vote(player:Player,map_name:string)
-	if player:GetAttribute("queued") ~= true then return end -- as the player gets remove from queue after dying, quit the function if the player isnt queued so votes cant go past the amount of players in the queue
+	if player:GetAttribute("queued") == false then return end -- as the player gets remove from queue after dying, quit the function if the player isnt queued so votes cant go past the amount of players in the queue
 	if player:GetAttribute("voted") then return end -- if the player has already voted then quit the function to accurately show how many people voted for a map
 	update_player_vote_data(player,map_name) -- update the player's atttribute so they can't vote unfairly
 	increase_vote(map_name) -- increase the map's vote so the mapchooser function can properly choose the map with the highest votes
