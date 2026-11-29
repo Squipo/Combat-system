@@ -75,14 +75,7 @@ local function is_player_alive(hum)
 	end
 end
 local function play_vfx(hitHumanoid, vfxsource, duration)
-	local vfxclone = vfxsource:Clone()
-	local vfxemitter = vfxclone:FindFirstChildOfClass("ParticleEmitter")
-	vfxclone.Parent = hitHumanoid
-	vfxclone.CFrame = hitHumanoid.Parent.HumanoidRootPart.CFrame
-	vfxclone.Anchored = true
-	task.delay(0.1,function()
-		vfxemitter:Emit(1)
-	end)
+	vfxevent:FireAllClients(hitHumanoid,vfxsource,duration)
 end
 local function play_sfx(hitHumanoid,sfxsource,duration)
 	local sfxclone = sfxsource:Clone()
