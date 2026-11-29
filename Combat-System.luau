@@ -20,21 +20,21 @@ animations.parry.AnimationId = "rbxassetid://136840500235295"
 animations.stun.AnimationId = "rbxassetid://83738392468806"
 
 local combodata = {}
-local vfx = rs:WaitForChild("VFX")
+local vfx_folder = rs:WaitForChild("VFX")
              
 local vfxs = {
-	block =  vfx.Block,
-	parry = vfx.Parry,
-	slash = vfx.Slash
+	block =  vfx_folder.Block,
+	parry = vfx_folder.Parry,
+	slash = vfx_folder.Slash
 }
-local sfx = rs:WaitForChild("SFX")
+local sfx_folder = rs:WaitForChild("SFX")
 
 
 local sfxs = {
-	parry = sfx:WaitForChild("Parry_Atk"),
-	block = sfx:WaitForChild("Block"),
-	slash = sfx:WaitForChild("Slash"),
-	crit = sfx:WaitForChild("Crit"),
+	parry = sfx_folder:WaitForChild("Parry_Atk"),
+	block = sfx_folder:WaitForChild("Block"),
+	slash = sfx_folder:WaitForChild("Slash"),
+	crit = sfx_folder:WaitForChild("Crit"),
 }
 
 --CONFIGS
@@ -49,12 +49,15 @@ local endcombocd = 1
 --ATTRIBUTE CREATION
 playerserv.PlayerAdded:Connect(function(player)
 	if player == nil  then return end
+	player:SetAttribute("combo",1)
+	player:SetAttribute("lastcombotime",0)
+	player:SetAttribute("damagemodifier",0)
+	player:SetAttribute("knockbackbmodifier",0)
 	player.CharacterAdded:Connect(function(char)
 	if char == nil then return end
 		char:SetAttribute("Blocking",false)
 		char:SetAttribute("Parrying",false)
 		char:SetAttribute("CanBlock",true)
-		char:SetAttribute("CanSlash",true)
 		char:SetAttribute("Stunned",false)
 		char:SetAttribute("Defense",1)
 		char:SetAttribute("Strength",1)
@@ -62,251 +65,200 @@ playerserv.PlayerAdded:Connect(function(player)
 		char:SetAttribute("Attacking",false)
 	end)
 end)
+--character,canParry,canBlock,canAttack,stunned
 
---FUNCTIONS
-
-local funcs = {}
- --when parried make the attacker stunned to give the target time to recover or retaliate
- --the function sends a feedback of the successful parry by displaying vfx and playing sfx
---sfx and vfx are cloned from an asset and saved as a runtime instance before getting removed by debris
---the function also sets the character to stunned by using the attribute and the setstate function
---saved the animator to a variable to be able to use it later on in order to play animations via roblox's animation system
-funcs.parry = function (hithumanoid)
-	local animator = hithumanoid:FindFirstChildOfClass("Animator")
-	
-	local sfxclone = sfxs.parry:Clone()
-					
-	local track = animator:LoadAnimation(animations.parry)
-	track:Play()
-					
-	sfxclone.Parent = hithumanoid
-	sfxclone:Play()
-	debris:AddItem(sfxclone, 2)
-					
-	local vfxclone = vfxs.parry:Clone()
-	vfxclone.Parent = workspace
-	vfxclone.CFrame = hithumanoid.Parent.HumanoidRootPart.CFrame
-	vfxclone.Anchored = true
-	debris:AddItem(vfxclone, 0.6)
+local function is_player_alive(hum)
+	if hum:GetState() == Enum.HumanoidStateType.Dead then
+		return false
+	else
+		return true
+	end
 end
-
---this function is used as a kind of switch to set the attributes of the character to the desired state 
---the parameters are passed in instead of being hardcodded as this function is used by stunfunc to simplify the code and improve readability
-funcs.setstate = function (character,canParry,canBlock,canAttack,stunned)
-	character:SetAttribute("CanParry", canParry)
-	character:SetAttribute("CanBlock", canBlock)
-	character:SetAttribute("CanSlash", canAttack)
-	character:SetAttribute("Stunned", stunned)
-end
---this function is used to apply linearassemblyvelocity to the humanoidrootpart to produce an immediate knockback
---first, produces the vector from the target toward the attacker then normalizes the vector that allows the strength to be independently controlled by the
---knockback force.  An additional vector is added to the direction to make the target fly up in the air
-funcs.knockback = function (knockbackForce, targethrp,attackerhrp)
-	local dir = (targethrp.Position - attackerhrp.Position).Unit
-	targethrp.AssemblyLinearVelocity = (dir * knockbackForce) + Vector3.new(0, 5, 0)	
-end
---this function is used to freeze the passed humanoid's movements and block them from doing any combat actions
---as task.wait,task.spawn is used to run the function in a new thread to not block the main thread 
-funcs.stun = function (hum,duration) 
-	task.spawn(function()
-	if hum.Parent:GetAttribute("Stunned") == true then return end
-	local animator = hum:FindFirstChildOfClass("Animator") 
-	funcs.setstate(hum.Parent,false,false,false,true)
-	local track = animator:LoadAnimation(animations.stun)
-	track:Play()
-	hum.WalkSpeed = 0
-	hum.JumpPower = 0 
-	task.wait(duration) 
-	funcs.setstate(hum.Parent,true,true,true,false)
-	hum.WalkSpeed = 16
-	hum.JumpPower = 50
-	end)
-end
---this function is used to copy the vfx asset and play it on the target humanoidrootpart
---debris is used to remove the vfx after 0.6 seconds
-funcs.playvfx = function(hitHumanoid, vfxsource, duration)
+local function play_vfx(hitHumanoid, vfxsource, duration)
 	local vfxclone = vfxsource:Clone()
+	local vfxemitter = vfxclone:FindFirstChildOfClass("ParticleEmitter")
 	vfxclone.Parent = hitHumanoid
 	vfxclone.CFrame = hitHumanoid.Parent.HumanoidRootPart.CFrame
 	vfxclone.Anchored = true
-	debris:AddItem(vfxclone,duration)
+	task.delay(0.1,function()
+		vfxemitter:Emit(1)
+	end)
 end
---this function does the same thing as the previous one but used for copying sfx. they are separated as sfx needs to be played differently
-funcs.playsfx = function(hitHumanoid,sfxsource,duration)
+local function play_sfx(hitHumanoid,sfxsource,duration)
 	local sfxclone = sfxsource:Clone()
 	sfxclone.Parent = hitHumanoid
 	sfxclone:Play()
 	debris:AddItem(sfxclone, duration)
 end
---gets called by the event to update the attacker's block and parry attribute
---block and parry are different states when blocking starts the  character create a limited parry window.
---the character continues blocking but is no longer parrying after the window ends 
-funcs.block = function(plr, block)
+
+
+local function knockback(knockbackForce, targethrp,attackerhrp)
+	local dir = (targethrp.Position - attackerhrp.Position).Unit
+	targethrp.AssemblyLinearVelocity = (dir * knockbackForce) + Vector3.new(0, 5, 0)	
+end
+local function stun(target_humanoid:Humanoid,duration)
+	if target_humanoid.Parent:GetAttribute("Stunned") == true then return end
+	target_humanoid.Parent:SetAttribute("Stunned",true)
+	local animator = target_humanoid:FindFirstChildOfClass("Animator") 
+	local track = animator:LoadAnimation(animations.stun)
+	track:Play()
+	target_humanoid.WalkSpeed = 0
+	target_humanoid.JumpPower = 0 
+	task.delay(duration,function()
+		target_humanoid.Parent:SetAttribute("Stunned",false)
+		target_humanoid.WalkSpeed = 16
+		target_humanoid.JumpPower = 50
+	end)
+end
+
+
+local function is_crit(attacker)
+	local critornot = math.random(1,100) <= attacker:GetAttribute("Crit")
+	return critornot
+end
+local function crit_processor(attacker:Player,targethrp:Part)
+	
+	if is_crit(attacker) then
+		play_sfx(targethrp,sfxs.crit,2)	
+	end
+end
+
+
+local function calculate_defense(attacker,target)
+	local attacker_strength = attacker:GetAttribute("Strength")
+	local target_defense = target:GetAttribute("Defense")
+	return 1 + ((attacker_strength-target_defense)/100)
+end
+
+
+local function normal(target_character:Model,attacker:Player)
+	local attacker_character = attacker.Character
+	local target_humanoid = target_character.Humanoid
+	local targethrp = target_character.HumanoidRootPart
+	local attackerhrp = attacker_character.HumanoidRootPart
+	local knockback_modifier = attacker:GetAttribute("knockbackmodifier")
+	local damage_modifier = attacker:GetAttribute("damagemodifier")
+	crit_processor(attacker_character,targethrp)
+	stun(target_humanoid,stuntime)
+	knockback(attacker:GetAttribute("knockbackmodifier"),targethrp,attackerhrp)
+	play_vfx(target_humanoid,vfxs.slash,0.6)
+	play_sfx(target_humanoid,sfxs.slash,2)
+	target_humanoid:TakeDamage(damage_modifier * calculate_defense(attacker_character,target_character))
+end
+local function blocked(target_character:Model,attacker:Player)
+	local attacker_character = attacker.Character
+	local target_humanoid = target_character.Humanoid
+	local targethrp = target_character.HumanoidRootPart
+	local attackerhrp = attacker_character.HumanoidRootPart
+	local damage_modifier = attacker:GetAttribute("damagemodifier")
+	crit_processor(attacker_character,targethrp)
+	stun(target_humanoid,stuntime)
+	knockback(attacker:GetAttribute("knockbackmodifier")/2,targethrp,attackerhrp)
+	play_vfx(target_humanoid,vfxs.block,0.6)
+	play_sfx(target_humanoid,sfxs.block,2)
+	target_humanoid:TakeDamage((damage_modifier* calculate_defense(attacker_character,target_character))/2)
+	
+	if attacker:GetAttribute("combo") == 3 then
+		target_humanoid:TakeDamage(damage_modifier)
+		target_character:SetAttribute("Blocking", false)
+	end
+end
+local function parry(target_humanoid:Humanoid)
+	local animator = target_humanoid:FindFirstChildOfClass("Animator")
+	local track = animator:LoadAnimation(animations.parry)
+	track:Play()
+	stun(target_humanoid,2)
+	play_sfx(target_humanoid,sfxs.parry,2)
+	play_vfx(target_humanoid,vfxs.parry,0.6)
+end
+local function  attack_processor(target_character:Model,attacker:Player)
+	local attacker_character = attacker.Character
+	local target_humanoid = target_character.Humanoid
+	if target_character:GetAttribute("Blocking") == false and target_character:GetAttribute("Parrying") == false then
+		normal(target_character,attacker)
+	elseif target_character:GetAttribute("Blocking") == true  and target_character:GetAttribute("Parrying") == false then
+		blocked(target_character,attacker)
+	elseif target_character:GetAttribute("Parrying") == true then
+		parry(target_humanoid)
+	end
+end
+
+
+local function hitbox(attacker:Player)
+	local attacker_character = attacker.Character
+	local pos = attacker.Character.HumanoidRootPart.CFrame * CFrame.new(0,0,-5)
+	local hit_targets = {}
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = {attacker_character}
+	local parts = workspace:GetPartBoundsInBox(pos,size,params)
+	for i,v in pairs(parts) do
+		local target_character = v:FindFirstAncestorWhichIsA("Model")
+		if hit_targets[target_character] or not is_player_alive(target_character.Humanoid)  then continue end
+		hit_targets[target_character] = true
+		attack_processor(target_character,attacker)
+	end
+end
+local function combo_data_processor(player:Player)
+	local damage_modifier
+	local knockback_modifier 
+	if os.clock() - player:GetAttribute("lastcombotime") > resettime then
+		player:SetAttribute("combo",1)
+	end
+	if player:GetAttribute("combo") > 3 then
+		print("Reset")
+		player:SetAttribute("combo",1) 
+	end
+	local combo = player:GetAttribute("combo")
+	if combo == 1 then
+		knockback_modifier = 20 
+		damage_modifier = 10 
+	elseif combo == 2 then
+		knockback_modifier = 35
+		damage_modifier = 15 
+	elseif combo == 3 then
+		knockback_modifier = 60
+		damage_modifier = 20 
+	end
+	event:FireClient(player,combo)
+	player:SetAttribute("combo",combo+1)
+	player:SetAttribute("lastcombotime",os.clock())
+	player:SetAttribute("knockbackmodifier",knockback_modifier)
+	player:SetAttribute("damagemodifier",damage_modifier)
+end
+event.OnServerEvent:Connect(function(player)
+	local attacker = player
+	local attacker_character = attacker.Character
+	
+	if attacker_character:GetAttribute("Attacking") == true then return end
+	attacker_character:SetAttribute("Attacking",true)
+	
+	combo_data_processor(attacker)
+	hitbox(attacker)
+	
+	task.wait(0.4)
+	attacker_character:SetAttribute("Attacking",false)
+end)
+
+
+
+
+
+local function block(plr, block)
 	if plr.Character:GetAttribute("Attacking") == true then return end 
 	if not block then
 		plr.Character:SetAttribute("Blocking", false)
 	else
 		plr.Character:SetAttribute("Blocking", true)
 		plr.Character:SetAttribute("Parrying", true)
-		task.wait(parrywindow)
-		plr.Character:SetAttribute("Parrying", false)
+		task.delay(parrywindow,function()
+			plr.Character:SetAttribute("Parrying", false)
+		end)
 	end
 end
---simple function to calucalte a chance 
---the higher the crit attribute is the higher the chance of the crit occurring as the selected number needs to be less than the crit attribute
-funcs.chancecalc = function(plrattribute)
-	local critornot = math.random(1,100) <= plrattribute.crit
-	return critornot
-end
-
-funcs.isAlive = function(hum)
-	return hum.Health > 0
-end
---the main atack processor to calculate different damages and knockback according to the passed data
---same for daisplaying vfx and playing sfxs
---the crit calc function from earlier is used to differentiate between a normal attack and a crit using different sfx 
-funcs.AttackProcessor = function(attributes,hitHumanoid,data,targethrp,attackerhrp,defformula,attackerhumanoid,crit,damage)
-	--when the character is not blocking or parrying then the normal attack is used
-	--the character gets stunned normally and takes damage which is calculated through the def formula
-	--in this case the character recieves the normal amount of damage
-	if attributes.blocking == false and attributes.parrying == false then
-		if crit then
-			funcs.playsfx(hitHumanoid,sfxs.crit,2)
-		else 
-			funcs.playsfx(hitHumanoid,sfxs.slash,2)	
-		end
-		funcs.stun(hitHumanoid,stuntime)
-		funcs.knockback(data.kb,targethrp,attackerhrp)
-		funcs.playvfx(hitHumanoid,vfxs.slash,0.6)
-		hitHumanoid:TakeDamage(damage * defformula)
-	--when the character is blocking but not parrying then this function is used
-	--the character gets stunned but recieves half the damage and half the knockback
-	--but during the final combo it break the character's block and deals the full damage
-	elseif attributes.blocking == true  and attributes.parrying == false then
-		if crit then
-			funcs.playsfx(hitHumanoid,sfxs.crit,2)
-		else
-			funcs.playsfx(hitHumanoid,sfxs.block,2)		
-		end
-		funcs.stun(hitHumanoid,stuntime)
-		funcs.knockback(data.kb/2,targethrp,attackerhrp)
-		funcs.playvfx(hitHumanoid,vfxs.block,0.6)
-		hitHumanoid:TakeDamage((damage* defformula)/2)
-		if data.combo == 3 then
-			hitHumanoid:TakeDamage(damage)
-			hitHumanoid.Parent:SetAttribute("Blocking", false)
-		end
-	--when the character successfully parried an attack this function is used to completely negate the damage and knockback
-	elseif attributes.parrying == true then
-		funcs.stun(attackerhumanoid,parrystun)
-		funcs.parry(hitHumanoid)
-	end
-end
---recieves the block signal from the client and sets the character to block or not
-blockevent.OnServerEvent:Connect(funcs.block)
+blockevent.OnServerEvent:Connect(block)
 
 
-
---recieves the attack signal from the client and sets the character to attack
-event.OnServerEvent:Connect(function(player)
-	--save the attacker's character and the pos for the hitbox infront of the attacker for better readabily and t avoid repeated access
-	local pos = player.Character.HumanoidRootPart.CFrame * CFrame.new(0,0,-5)
-	local attacker = player.Character
-	--save attacker's attributes in a table for easier access
-	local attackeratt ={
-		str = attacker:GetAttribute("Strength"),
-		crit = attacker:GetAttribute("Crit"),
-		attacking = attacker:GetAttribute("Attacking")
-	}
-	--if the character is already attacking then return to avoid attack overlaps
-	if attackeratt.attacking == true then return end
-	attacker:SetAttribute("Attacking",true)
-	
-	local attackerhumanoid = attacker.Humanoid
-	
-	--orginally set the crit to false before changing it according to the chance calc
-	local crit = false
-	--use the chanceccalc funtion to decide whether the crit will happen or not
-	--increase the final damage by 1.5 times if the crit happens
-	if funcs.chancecalc(attackeratt) then
-		crit = true
-		
-	else
-		crit = false
-	end
-	--save combo and damage,knockback according to the combo in a table thats unique for each player to prevent all the player having the same combo data
-	--this table mainly stores knockback force and damage according to the stage of combo the attacker is in
-	if not combodata[player] then
-		combodata[player] = {
-			combo = 0,
-			timewhencombo = 0,
-			kb = 0,
-			damage = 0
-		}
-	end
-	local data = combodata[player]
-	--compares the current time with the time when combo started, if its more than the given resettimee , reset the combo
-	if os.clock() - data.timewhencombo > resettime then
-		data.combo = 0
-	end
-	data.combo = data.combo + 1
-	data.timewhencombo = os.clock()
-	if data.combo > 3 then
-		data.combo = 1
-	end
-	--increase the combo and damage according to the combo to emphasize that the attack gets stronger each hit 
-	if data.combo == 1 then
-		data.kb = 20 
-		data.damage = 10 
-	elseif data.combo == 2 then
-		data.kb = 35
-		data.damage = 15 
-	elseif data.combo == 3 then
-		data.kb = 60
-		data.damage = 20 
-	end
-	
-	--used overlap params to avoid hitting the attacker
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = {attacker}
-	local parts = workspace:GetPartBoundsInBox(pos,size,params)
-	local hitHumanoids = {}
-	--[[send the combo for animation and the cooldown for each animation stage and an end combo cd to avoid infinite combo and give the player
-	time to counter attack]]
-	event:FireClient(player,data.combo,endcombocd)
-	task.wait(0.4)
-	for i,v in pairs(parts) do
-		--gets the target's humanoidrootpart through the "GetPartBoundsInBox" and stores it
-		--also stores the attacker's humanoidrootpart for easier access
-		--if it doesnt find any humanoidrootpart it will skip it as the found part cannot be processed for an attack
-		local target = v.Parent
-		local targethrp = target:FindFirstChild("HumanoidRootPart")
-		local attackerhrp = attacker.HumanoidRootPart
-		local humanoid = target:FindFirstChild("Humanoid")
-		if not targethrp then continue end
-		--get attributes of the humanoid that has been hit that will later be used to detect if the humanoid is blocking or parrying or
-		--calculate the damage reduction according to the defense
-		local targetatt = {
-			blocking = target:GetAttribute("Blocking"),
-			parrying = target:GetAttribute("Parrying"),
-			defense = target:GetAttribute("Defense") or 0
-		}
-		
-		--formula for damage reduction that will be used during the dealing damage part to decrease the damage
-		--the damage reduction is calculated by the difference between the attacker's strength and the target's defense
-		local defformula = 1 + ((attackeratt.str-targetatt.defense)/100)
-		if hitHumanoids[humanoid] or not funcs.isAlive(humanoid)  then
-			continue
-		end
-		hitHumanoids[humanoid] = true
-		local hitHumanoid = humanoid
-		funcs.AttackProcessor(targetatt,hitHumanoid,data,targethrp,attackerhrp,defformula,attackerhumanoid,crit,data.damage)
-	end
-	--after the entire attack is over set the attacking attribute to false to allow the player to attack again
-	attacker:SetAttribute("Attacking",false)
-end)
---clear the combo data when player leaves to avoid memory leaks
 playerserv.PlayerRemoving:Connect(function(removedplayer)
 	combodata[removedplayer] = nil
 end)
