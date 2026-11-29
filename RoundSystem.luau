@@ -91,7 +91,7 @@ local function reset_all_player_data()
 	end
 end	
 local function button_cooldown(player:Player)
-	if player:GetAttribute("debounce") == true then return end -- if the player's button is in cooldown quit the function so the player wont be placed in multiple cooldowns simultaneously and increase their wait time
+	if player:GetAttribute("debounce") then return end -- if the player's button is in cooldown quit the function so the player wont be placed in multiple cooldowns simultaneously and increase their wait time
 	player:SetAttribute("debounce",true) -- place the player in cooldown  for the button so they wont glitch the countdown
 	task.delay(1,function() -- used task delay to avoid pausing the thread
 		player:SetAttribute("debounce",false) -- after one second since the player used the button remove their cooldown so they may wish to leave queue or enter the queue again
