@@ -1,3 +1,4 @@
+--DISCORD:squipo_| ROBLOX:squipo_0
 local item_database = require(script.Parent:WaitForChild("ItemDatabase"))
 
 
