@@ -345,8 +345,4 @@ function inventory:use_item(item_id:string)
 	gui_updater_event:FireClient(self.owner,self.inv) -- fire the gui updater event to update the inventory ui and keep it synced with the data
 	self._dirty = true -- set the value to true because the inventory data is dirty and needs to be saved
 end
-
-function inventory:GetMasterTable()
-	return self.inv
-end
 return inventory
