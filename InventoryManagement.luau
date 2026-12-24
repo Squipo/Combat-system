@@ -316,7 +316,9 @@ function inventory:unequip_item(item_id:string)
 	local item = self.hotbar[item_id]
 	if item == nil then return end  -- check if the item is in hotbar to prevent spoofed calls
 	if self.holding_item == item_id then
-		self:hotbar_functionality(item_id) -- if the player is holding it run the function to unequip the item with safe guards
+		local humanoid = self.owner.Character.Humanoid
+		if humanoid == nil then return end -- check if the humanoid is nil to prevent the unequip tool function from breaking
+		unequip_tool(self,humanoid) -- if the player is holding it run the function to unequip the item so they wont be able to use the item thats not in their hotbar and prevent duping
 	end
 	self.current_hotbar -= 1 -- decrease the current items in hotbar by 1 so it will be synced with the currents items in hotbar
 	self.hotbar[item_id] = nil -- remove the item from hotbar's table so the hotbar ui can be updated properly  and the player wont be able to use it
