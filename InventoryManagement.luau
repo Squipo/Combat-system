@@ -73,6 +73,10 @@ function inventory:save_inventory()
 			inventory_data:UpdateAsync(self.owner.UserId,serialize_data) -- used update async in order to not overwrite the data if the player rejoins and the data is still in the cache
 		end)
 		if not success then 
+			if i == 5 then
+				self._dirty = true 
+				continue
+			end
 			task.wait(7)-- wait 7 second before retrying to avoid throttling
 		else 
 			if self._skipped then self._saving = false return end -- if the data was skipped, dont save the data for the same reason stated above
