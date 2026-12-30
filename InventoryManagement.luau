@@ -78,7 +78,6 @@ function inventory:save_inventory()
 			if self._skipped then return end -- if the data was skipped, dont save the data for the same reason stated above
 			self._dirty = false -- since the newly saved data is the latest version, set the dirty value to false so we can know if the data gets updated or else the data wont save
 			self._save_version += 1 -- increase the save version in the memory so its synces with the saved data, or else it will deem auto saves as outdated
-			return
 		end
 	end
 	self._saving = false
