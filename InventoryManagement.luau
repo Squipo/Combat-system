@@ -43,6 +43,7 @@ function inventory.Get(player)
 end
 function inventory:clear_inventory()
 	master_table[self.owner] = nil -- clear player's data from the master table upon leaving to prevent memory leak
+	table.clear(self)
 end
 
 
