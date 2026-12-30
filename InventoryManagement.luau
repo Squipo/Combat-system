@@ -57,7 +57,6 @@ function inventory:save_inventory()
 		self._skipped = false
 		if old_data and self._save_version < old_data._save_version then
 			self._skipped = true 
-			self._saving = false
 			return
 		end -- if the data is outdated, dont save to prevent overwriting the data, skipped is set to true because pcall wwill treat it as success even if it returns nil, so we prevent updating the save version below 
 		return {
@@ -76,7 +75,7 @@ function inventory:save_inventory()
 		if not success then 
 			task.wait(7)-- wait 7 second before retrying to avoid throttling
 		else 
-			if self._skipped then return end -- if the data was skipped, dont save the data for the same reason stated above
+			if self._skipped then self._saving = false return end -- if the data was skipped, dont save the data for the same reason stated above
 			self._dirty = false -- since the newly saved data is the latest version, set the dirty value to false so we can know if the data gets updated or else the data wont save
 			self._save_version += 1 -- increase the save version in the memory so its synces with the saved data, or else it will deem auto saves as outdated
 		    break
