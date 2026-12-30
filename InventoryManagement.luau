@@ -267,14 +267,15 @@ local function unequip_tool(self,humanoid:Humanoid)
 	--which will prevent it from being deleted from the backpack
 end
 local function swap_tool(self,item_tool:Tool,humanoid:Humanoid)
+	if not item_tool then return end
 	humanoid:UnequipTools() -- unequip the tool so it'll be moved to backpack and later be deleted to prevent memory leak
+	local backpack_tool = self.owner.Backpack:FindFirstChild(self.holding_item)
+	if backpack_tool then backpack_tool:Destroy()  end 
+	-- destroy the tool from the backpack to avoid memory leak
 	local tool_clone = item_tool:Clone()
 	tool_clone.Parent = self.owner.Backpack
 	humanoid:EquipTool(tool_clone) -- equip the newly cloned tool to the humanoid so the player will be able to use the swapped tool
-	local backpack_tool = self.owner.Backpack:FindFirstChild(self.holding_item)
 	self.holding_item = item_tool.Name -- set the tool's name(id) set it to holding item so when the player wants to unequip or swap, the tool will easily be able to be tracked
-	if backpack_tool == nil then return end -- if the tool isnt even in the backpack then return to avoid breaking the script when trying to destroy the tool
-	backpack_tool:Destroy() -- destroy the tool from the backpack to avoid memory leak
 end
 function inventory:hotbar_functionality(hotbar_item_id:string)
 	if not item_id_validation(hotbar_item_id) then return end
