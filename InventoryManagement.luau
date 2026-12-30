@@ -81,8 +81,8 @@ function inventory:save_inventory()
 			task.wait(7)-- wait 7 second before retrying to avoid throttling
 		else 
 			if self._skipped then
-			self._saving = false
-			self._dirty = false
+				self._saving = false
+				self._dirty = false
 			return end -- if the data was skipped, dont save the data for the same reason stated above
 			self._save_version += 1 -- increase the save version in the memory so its synces with the saved data, or else it will deem auto saves as outdated
 		    break
