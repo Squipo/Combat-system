@@ -57,6 +57,7 @@ function inventory:save_inventory()
 		self._skipped = false
 		if old_data and self._save_version < old_data._save_version then
 			self._skipped = true 
+			self._saving = false
 			return
 		end -- if the data is outdated, dont save to prevent overwriting the data, skipped is set to true because pcall wwill treat it as success even if it returns nil, so we prevent updating the save version below 
 		return {
