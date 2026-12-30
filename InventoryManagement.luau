@@ -42,7 +42,7 @@ function inventory.Get(player)
 	return master_table[player] -- return the inventory object of the player so outside script can access the methods without creating new object
 end
 function inventory:clear_inventory()
-	if self._saving then task.wait(0.1) return end
+	if self._saving then task.wait(0.1) end
 	master_table[self.owner] = nil -- clear player's data from the master table upon leaving to prevent memory leak
 	table.clear(self)
 end
@@ -126,7 +126,7 @@ end
 
 function inventory:load_inventory()
 	local data = load_data(self)
-	if not data then return end -- if the data is nil or empty that means all the attempts failed, so return to avoid loading nil data which will break it
+	if not data or not self.owner then return end -- if the data is nil or empty that means all the attempts failed, so return to avoid loading nil data which will break it
 	-- another reason is that it means its the first time the player has played, dont serialize anything since the constructor already does it
 	deserialize_loaded_data(self,data) -- deserialize the data into our object so we can update it, use it, and show gui according to it
 	gui_updater_event:FireClient(self.owner,self.inv) -- update the inventory ui of the player so their ui stays ynced with their data
