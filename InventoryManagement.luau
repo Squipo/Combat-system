@@ -314,6 +314,7 @@ end
 function inventory:equip_item(item_id:string)
 	local item = validate_and_get_item(self,item_id)
 	if item == nil then return end -- if the item came out nil it means that the item is not in the inventory or the item is not equippable return for the reasons stated above
+	if self.hotbar[item_id] then return end
 	self.current_hotbar += 1 -- increase the current hotbar so it can be stopped when items in hotbar exceeds the max limit
 	self.hotbar[item_id] = item -- reference the item in the inventory to the hotbar so the ui can easily be updated
 	hotbar_updater_event:FireClient(self.owner,self.hotbar) -- fire the hotbar updater event to update the hotbar ui and keep it synced with the data
