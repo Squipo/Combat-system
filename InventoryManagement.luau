@@ -52,7 +52,7 @@ end
 function inventory:save_inventory()
 	if not self._loaded or not self._dirty or self._saving then return end -- in the case of the player's data not being properly loaded, function wont run in order to prevent from loading wrong data 
 	-- or if the data is not updated dont save to avoid redundant saves
-	self._saving = true
+		self._saving = true
 		self._dirty = false -- since the newly saved data is the latest version, set the dirty value to false so we can know if the data gets updated or else the data wont save
 	local function serialize_data(old_data)
 		self._skipped = false
