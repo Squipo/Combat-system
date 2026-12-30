@@ -348,7 +348,7 @@ end
 
 
 
-local function check_inventory_for_usable(item,item_id:string)
+local function check_inventory_for_usable(item)
 	if item.consumable == false or item.quantity <= 0 then return false end -- check the item's quantity and whether its in inventory to prevent spoof calls
 	-- check if the item is concumable so trying to use its function wont break it
 	return true
@@ -358,9 +358,12 @@ function inventory:use_item(item_id:string)
 	if not item_id_validation(item_id) then return end -- check if the item id is a string or nil to prevent spoof calls
 	local item = self.inv[item_id]
 	if item == nil  then return end -- if item is nil then return bor remove item from inventory function will break
-	if not check_inventory_for_usable(item,item_id) then return end -- return if the item is not consumable for the reasons stated above
+	if not check_inventory_for_usable(item) then return end -- return if the item is not consumable for the reasons stated above
 	local item_info = item_database.get_item(item_id)
 	if item_info == nil then return end -- check if the item exists in the database so calling its use function wont break
+	if type(item_info.Use) ~= "function" then
+    	return
+	end
 	item_info.Use(self.owner)
 	remove_item_from_inventory(self,item,item_id) -- as the item is consumed, remove it from inventory to prevent infinite uses
 	gui_updater_event:FireClient(self.owner,self.inv) -- fire the gui updater event to update the inventory ui and keep it synced with the data
