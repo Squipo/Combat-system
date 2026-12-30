@@ -4,7 +4,7 @@ local item_database = require(script.Parent:WaitForChild("ItemDatabase"))
 
 local replicated_storage = game:GetService("ReplicatedStorage")
 local datastore_service = game:GetService("DataStoreService")
-local inventory_data = datastore_service:GetDataStore("InventoryData000")
+local inventory_data = datastore_service:GetDataStore("InventoryData020")
 
 
 local gui_updater_event = replicated_storage:WaitForChild("Events"):WaitForChild("InventoryGuiUpdater")
@@ -57,26 +57,24 @@ end
 function inventory:save_inventory()
 	if not self._loaded or not self._dirty or self._saving then return end -- in the case of the player's data not being properly loaded, function wont run in order to prevent from loading wrong data 
 	-- or if the data is not updated dont save to avoid redundant saves
-		self._saving = true
-		self._dirty = false -- since the newly saved data is the latest version, set the dirty value to false so we can know if the data gets updated or else the data wont save
+	self._saving = true
+	self._dirty = false -- since the newly saved data is the latest version, set the dirty value to false so we can know if the data gets updated or else the data wont save
 	local function serialize_data(old_data)
-		self._skipped = false
 		if old_data and self._save_version < (old_data._save_version or 0) then
-			self._skipped = true 
 			return
 		end -- if the data is outdated, dont save to prevent overwriting the data, skipped is set to true because pcall wwill treat it as success even if it returns nil, so we prevent updating the save version below 
 		return {
-		hotbar = self.hotbar,
-		inv = self.inv,
-		itemcount = self.itemcount,
-		max_inventory_space = self.max_inventory_space,
-		current_hotbar = self.current_hotbar,
-		_save_version = self._save_version + 1 -- increase the save version and attach the new save version to the data so the versions can later be checked to avoid loading outdated data
+			hotbar = self.hotbar,
+			inv = self.inv,
+			itemcount = self.itemcount,
+			max_inventory_space = self.max_inventory_space,
+			current_hotbar = self.current_hotbar,
+			_save_version = self._save_version + 1 -- increase the save version and attach the new save version to the data so the versions can later be checked to avoid loading outdated data
 		}
 	end
 	for i = 1,5 do -- retry 5 times incase of save failure to safely save the data
 		if not self.owner then self._saving = false return end -- if the player leaves that means the player is nil so return if the player's inventory object doesnt exist anymore
-		local success,problem = pcall(function()
+		local success,problem_or_result = pcall(function()
 			inventory_data:UpdateAsync(self.owner.UserId,serialize_data) -- used update async in order to not overwrite the data if the player rejoins and the data is still in the cache
 		end)
 		if not success then 
@@ -86,13 +84,13 @@ function inventory:save_inventory()
 			end
 			task.wait(7)-- wait 7 second before retrying to avoid throttling
 		else 
-			if self._skipped then
+			if problem_or_result._save_version == self._save_version then
 				self._saving = false
 				self._dirty = false
 				return 
 			end -- if the data was skipped, dont save the data for the same reason stated above
 			self._save_version += 1 -- increase the save version in the memory so its synces with the saved data, or else it will deem auto saves as outdated
-		    break
+			break
 		end
 	end
 	self._saving = false
@@ -103,7 +101,7 @@ end
 
 local function load_data(self)	
 	for i = 1,5 do -- retry 5 times incase of load failure to safely load the data
-	if not self.owner then return end -- if the player leaves that means the player is nil so return if the player's inventory object doesnt exist anymore
+		if not self.owner then return end -- if the player leaves that means the player is nil so return if the player's inventory object doesnt exist anymore
 		local success, data = pcall(function()
 			return inventory_data:GetAsync(self.owner.UserId)
 		end)
@@ -172,7 +170,7 @@ local function serialize_item(self,item,item_info)
 end
 local function validate_and_get_item_info(self,item_id:string,item_model:Model?)
 	if not item_id_validation(item_id) then return end -- validate the item id and return if invalid so getting item from database wont break
-	if item_model == nil or not item_model:IsA("Model") then return end -- if the item model is not a model then return to block spoofed instances
+	if item_model == nil or not item_model:IsA("Model") or not item_model:IsDescendantOf(items_folder) or not (item_model.Name == item_id) then return end -- if the item model is not a model then return to block spoofed instances
 	if self.itemcount >= self.max_inventory_space then return end -- if the player has max inventory space then return so the player doesnt go past their inventory limit
 	local item_info = item_database.get_item(item_id)
 	if not item_info then return end -- if the item is not found in the database then return nil so serializing the item's info wont break
@@ -184,7 +182,7 @@ function inventory:pick_up_item(item_id:string,item_model:Model)
 	local item = self.inv[item_id] 
 	if not can_stack_item(item,item_info) then return end -- since the function already checks if the item is in the inventory , return if its not stackable to avoid increasing the item's quantity
 	serialize_item(self,item,item_info) -- serialize the items into its own unique table so editing the table wont edit the database as well
-	add_item(self,item_id) -- update item and quantity count to keep track of the items in the inventory
+	add_item(self,item_info.ID) -- update item and quantity count to keep track of the items in the inventory
 	item_model:Destroy() -- remove from workspace so other players cant duplicate the item
 	gui_updater_event:FireClient(self.owner,self.inv) -- send the updated inventory to the player so their ui stay synced
 	self._dirty = true -- set this value to true so we know the data has been updated and it should be saved
@@ -229,7 +227,7 @@ function inventory:drop_item(item_id:string)
 	if inv_item.equippable == true and self.hotbar[item_id] then 
 		self:unequip_item(item_id) -- if the player has equipped the item then unequip it or the player will be able to use it even if they dont have it in their inventory
 	end
-	
+
 	clone_model(self,item_model,item_id,player_humanoid_root_part.Position) -- clone the model and put it in workplace so the item wont be deleted forever
 	remove_item_from_inventory(self,inv_item,item_id) -- remove the item from the inventory and update the item count so they cant use it or the player will be able to dupe it
 	gui_updater_event:FireClient(self.owner,self.inv) -- update the gui to keep it synced with the data
@@ -274,9 +272,9 @@ local function swap_tool(self,item_tool:Tool,humanoid:Humanoid)
 	tool_clone.Parent = self.owner.Backpack
 	humanoid:EquipTool(tool_clone) -- equip the newly cloned tool to the humanoid so the player will be able to use the swapped tool
 	local backpack_tool = self.owner.Backpack:FindFirstChild(self.holding_item)
+	self.holding_item = item_tool.Name -- set the tool's name(id) set it to holding item so when the player wants to unequip or swap, the tool will easily be able to be tracked
 	if backpack_tool == nil then return end -- if the tool isnt even in the backpack then return to avoid breaking the script when trying to destroy the tool
 	backpack_tool:Destroy() -- destroy the tool from the backpack to avoid memory leak
-	self.holding_item = item_tool.Name -- set the tool's name(id) set it to holding item so when the player wants to unequip or swap, the tool will easily be able to be tracked
 end
 function inventory:hotbar_functionality(hotbar_item_id:string)
 	if not item_id_validation(hotbar_item_id) then return end
@@ -284,7 +282,7 @@ function inventory:hotbar_functionality(hotbar_item_id:string)
 	if item_tool == nil then return end -- if the tool is nil then return so trying to equip or unequip it on humaoid wont break
 	local humanoid = validate_and_get_humanoid(self)
 	if humanoid == nil then return end -- if the humanoid is nil then return so trying to equip or unequip the tool on the humanoid wont break
-	
+
 	if self.holding_item == nil then
 		equip_tool(self,item_tool,humanoid)
 	elseif self.holding_item and self.holding_item == hotbar_item_id then
@@ -301,7 +299,7 @@ end
 local max_hotbar = 4
 local function check_inventory_for_equippable(self,item_id:string)
 	local item = self.inv[item_id]
-	if item == nil or item.equippable == false or item.quantity <= 0 then return end-- check it the item is in the inventory and its quantity to prevent spoofed calls
+	if item == nil or not item.equippable or item.quantity <= 0 then return end-- check it the item is in the inventory and its quantity to prevent spoofed calls
 	return item
 end
 local function validate_and_get_item(self,item_id:string)
@@ -350,7 +348,7 @@ end
 
 
 local function check_inventory_for_usable(item)
-	if item.consumable == false or item.quantity <= 0 then return false end -- check the item's quantity and whether its in inventory to prevent spoof calls
+	if not item.consumable or item.quantity <= 0 then return false end -- check the item's quantity and whether its in inventory to prevent spoof calls
 	-- check if the item is concumable so trying to use its function wont break it
 	return true
 end
@@ -363,7 +361,7 @@ function inventory:use_item(item_id:string)
 	local item_info = item_database.get_item(item_id)
 	if item_info == nil then return end -- check if the item exists in the database so calling its use function wont break
 	if type(item_info.Use) ~= "function" then
-    	return
+		return
 	end
 	item_info.Use(self.owner)
 	remove_item_from_inventory(self,item,item_id) -- as the item is consumed, remove it from inventory to prevent infinite uses
