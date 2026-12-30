@@ -75,7 +75,7 @@ function inventory:save_inventory()
 		}
 	end
 	for i = 1,5 do -- retry 5 times incase of save failure to safely save the data
-		if not self.owner then return end -- if the player leaves that means the player is nil so return if the player's inventory object doesnt exist anymore
+		if not self.owner then self._saving = false return end -- if the player leaves that means the player is nil so return if the player's inventory object doesnt exist anymore
 		local success,problem = pcall(function()
 			inventory_data:UpdateAsync(self.owner.UserId,serialize_data) -- used update async in order to not overwrite the data if the player rejoins and the data is still in the cache
 		end)
