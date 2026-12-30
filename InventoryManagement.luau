@@ -56,7 +56,7 @@ function inventory:save_inventory()
 		self._dirty = false -- since the newly saved data is the latest version, set the dirty value to false so we can know if the data gets updated or else the data wont save
 	local function serialize_data(old_data)
 		self._skipped = false
-		if old_data and self._save_version < old_data._save_version then
+		if old_data and self._save_version < (old_data._save_version or 0) then
 			self._skipped = true 
 			return
 		end -- if the data is outdated, dont save to prevent overwriting the data, skipped is set to true because pcall wwill treat it as success even if it returns nil, so we prevent updating the save version below 
