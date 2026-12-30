@@ -42,7 +42,10 @@ function inventory.Get(player)
 	return master_table[player] -- return the inventory object of the player so outside script can access the methods without creating new object
 end
 function inventory:clear_inventory()
-	if self._saving then task.wait(0.1) end
+	while self._saving do
+		task.wait(0.1)
+	end
+	if not self.owner then return end
 	master_table[self.owner] = nil -- clear player's data from the master table upon leaving to prevent memory leak
 	table.clear(self)
 end
