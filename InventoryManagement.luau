@@ -101,8 +101,10 @@ local function load_data(self)
 			return inventory_data:GetAsync(self.owner.UserId)
 		end)
 		if not success then 
-			task.wait(7) 
-			continue -- if the loading was unsuccessful, wait 7 seconds before retrying to avoid throttling
+			if i == 5 then
+				continue
+			end
+			task.wait(7)  -- if the loading was unsuccessful, wait 7 seconds before retrying to avoid throttling
 		else 
 			self._loaded = true -- set the loaded to true so the script knows the data was correctly loaded and it can save it
 			return data -- return data only if the loading was successful to avoid returning data before all retries
