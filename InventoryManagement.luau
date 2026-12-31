@@ -61,7 +61,7 @@ function inventory:save_inventory()
 	self._dirty = false -- since the newly saved data is the latest version, set the dirty value to false so we can know if the data gets updated or else the data wont save
 	local function serialize_data(old_data)
 		if old_data and self._save_version < (old_data._save_version or 0) then
-			return
+			return  
 		end -- if the data is outdated, dont save to prevent overwriting the data, skipped is set to true because pcall wwill treat it as success even if it returns nil, so we prevent updating the save version below 
 		return {
 			hotbar = self.hotbar,
@@ -249,7 +249,8 @@ local function validate_and_get_tool(self,hotbar_item_id:string)
 	local item = self.hotbar[hotbar_item_id]
 	if item == nil  then return end -- if the item isnt in hotbar then that means it cant be interacted with in the hotbar, return to block spoofed calls
 	local item_tool = tools_folder:FindFirstChild(hotbar_item_id)
-	if item_tool == nil then  return end -- if the tool is nil return so it can be nil checked and blocked
+	if item_tool == nil then return end -- if the tool is nil return so it can be nil checked and blocked
+	if not item_tool:IsA("Tool") then return end -- if the tool is not a tool then return to block spoofed calls
 	return item_tool
 end
 local function equip_tool(self,item_tool:Tool,humanoid:Humanoid)
